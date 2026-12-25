@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Eco
@@ -60,6 +61,7 @@ import com.eman.fruitfreshness.logic.history.HistoryViewModel
 import com.eman.fruitfreshness.logic.predictor.FruitPredictor
 import com.eman.fruitfreshness.logic.predictor.ResultViewModel
 import com.eman.fruitfreshness.logic.stats.StatsViewModel
+import com.eman.fruitfreshness.ui.admin.AdminScreen
 import com.eman.fruitfreshness.ui.camera.CameraScreen
 import com.eman.fruitfreshness.ui.gallery.GalleryScreen
 import com.eman.fruitfreshness.ui.help.HelpScreen
@@ -80,25 +82,30 @@ fun AppNavigation(
 ) {
     NavHost(navController = navController, startDestination = startDestination) {
         composable(AppRoute.HOME) {
-            ConsumerScaffold(navController = navController, title = "FreshCheck", onSignOut = onSignOut) {
+            MainScaffold(navController = navController, title = "FreshCheck", onSignOut = onSignOut) {
                 HomeScreen(navController = navController, user = user)
             }
         }
         composable(AppRoute.HISTORY) {
-            ConsumerScaffold(navController = navController, title = "History", onSignOut = onSignOut) {
+            MainScaffold(navController = navController, title = "History", onSignOut = onSignOut) {
                 val vm: HistoryViewModel = viewModel(factory = HistoryViewModel.Factory(historyRepository, user.uid))
                 HistoryScreen(viewModel = vm)
             }
         }
         composable(AppRoute.STATS) {
-            ConsumerScaffold(navController = navController, title = "Insights", onSignOut = onSignOut) {
+            MainScaffold(navController = navController, title = "Insights", onSignOut = onSignOut) {
                 val vm: StatsViewModel = viewModel(factory = StatsViewModel.Factory(historyRepository, user.uid))
                 StatsScreen(viewModel = vm)
             }
         }
         composable(AppRoute.HELP) {
-            ConsumerScaffold(navController = navController, title = "Help", onSignOut = onSignOut) {
+            MainScaffold(navController = navController, title = "Help", onSignOut = onSignOut) {
                 HelpScreen()
+            }
+        }
+        composable(AppRoute.ADMIN) {
+            SubScreenScaffold(title = "Admin", onBack = { navController.popBackStack() }) {
+                AdminScreen(user = user)
             }
         }
 
@@ -141,7 +148,7 @@ fun AppNavigation(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ConsumerScaffold(
+private fun MainScaffold(
     navController: NavHostController,
     title: String,
     onSignOut: () -> Unit,
@@ -166,7 +173,7 @@ private fun ConsumerScaffold(
         },
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                ConsumerTab.entries.forEach { tab ->
+                AppTab.entries.forEach { tab ->
                     NavigationBarItem(
                         selected = currentRoute == tab.route,
                         onClick = {
@@ -334,6 +341,18 @@ private fun HomeScreen(navController: NavHostController, user: AppUser) {
             title = "Saved history",
             subtitle = "Your recent scans stay on this device."
         )
+        if (user.isAdmin) {
+            Spacer(Modifier.height(16.dp))
+            FilledTonalButton(
+                onClick = { navController.navigate(AppRoute.ADMIN) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Icon(Icons.Rounded.AdminPanelSettings, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Admin")
+            }
+        }
         Spacer(Modifier.height(24.dp))
     }
 }

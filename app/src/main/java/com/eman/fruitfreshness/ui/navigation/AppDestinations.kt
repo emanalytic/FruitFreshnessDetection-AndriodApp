@@ -22,13 +22,14 @@ object AppRoute {
 }
 
 /** Main Consumer tabs shown in the bottom bar. */
-enum class ConsumerTab(
+/** Main tabs shown in the bottom bar. */
+enum class AppTab(
     val route: String,
     val label: String,
     val icon: ImageVector
 ) {
     HOME(AppRoute.HOME, "Home", Icons.Default.Home),
     HISTORY(AppRoute.HISTORY, "History", Icons.Default.History),
-    STATS(AppRoute.STATS, "Stats", Icons.Default.BarChart),
+    STATS(AppRoute.STATS, "Insights", Icons.Default.BarChart),
     HELP(AppRoute.HELP, "Help", Icons.AutoMirrored.Filled.Help)
 }
