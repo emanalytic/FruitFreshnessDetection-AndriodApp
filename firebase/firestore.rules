@@ -1,5 +1,5 @@
 rules_version = '2';
-// Firestore security rules for AI-Based Fruit Freshness Detection.
+// Firestore security rules for FreshCheck (AI-Based Fruit Freshness Detection).
 // Deploy in Firebase Console -> Firestore Database -> Rules (or firebase deploy --only firestore:rules).
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -20,7 +20,7 @@ service cloud.firestore {
 
     // A user profile:
     // - Anyone signed in can create ONLY their own profile, forced to role='consumer', status='active'.
-    // - A user can edit only their own name/email; they can NEVER change role or status.
+    // - A user can edit only their own name/email/lastActiveAt; they can NEVER change role or status.
     // - Only an Admin can change roles/status, view all users, or delete users.
     match /users/{uid} {
       allow read: if isSelf(uid) || isAdmin();
@@ -34,17 +34,35 @@ service cloud.firestore {
       allow update: if isAdmin()
         || (isSelf(uid)
             && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['name', 'email']));
+               .hasOnly(['name', 'email', 'lastActiveAt']));
       allow delete: if isAdmin();
     }
 
-    // Each Consumer reads only their own prediction history; Admin reads all.
+    // Each user reads, labels, and deletes only their own prediction history; Admin accesses all.
     match /predictions/{predictionId} {
       allow read: if isAdmin()
         || (isSignedIn() && resource.data.uid == request.auth.uid);
       allow create: if isSignedIn()
         && request.resource.data.uid == request.auth.uid;
-      allow update, delete: if false;
+      allow update: if isAdmin()
+        || (isSignedIn()
+            && resource.data.uid == request.auth.uid
+            && request.resource.data.uid == request.resource.data.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fruit']));
+      allow delete: if isAdmin()
+        || (isSignedIn() && resource.data.uid == request.auth.uid);
+    }
+
+    // User-submitted feedback: complaints, wrong predictions, and reported issues.
+    // Users can submit and read their own feedback; only Admin can view all and change status.
+    match /feedback/{feedbackId} {
+      allow read: if isAdmin()
+        || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.message is string;
+      allow update, delete: if isAdmin();
     }
 
     // Admin-managed fruit types and category texts.

@@ -71,7 +71,16 @@ class AuthRepository(
                     ?: return@withContext Result.failure(
                         IllegalStateException("Firebase did not return a user ID.")
                     )
-                Result.success(loadProfile(uid))
+                val user = loadProfile(uid)
+                // Best-effort "recently active" signal for the admin dashboard.
+                try {
+                    firestore.collection("users").document(uid)
+                        .update("lastActiveAt", FieldValue.serverTimestamp())
+                        .await()
+                } catch (_: Exception) {
+                    // Non-critical metadata; do not fail sign-in.
+                }
+                Result.success(user)
             } catch (e: Exception) {
                 Result.failure(Exception(friendlyError(e), e))
             }

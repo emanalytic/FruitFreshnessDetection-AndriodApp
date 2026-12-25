@@ -1,6 +1,7 @@
 package com.eman.fruitfreshness.ui.navigation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,18 +46,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.eman.fruitfreshness.R
+import com.eman.fruitfreshness.data.local.AppSettingsStore
 import com.eman.fruitfreshness.data.model.AppUser
+import com.eman.fruitfreshness.data.model.ModelInfo
+import com.eman.fruitfreshness.data.repository.AdminRepository
 import com.eman.fruitfreshness.data.repository.HistoryRepository
+import com.eman.fruitfreshness.logic.admin.AdminViewModel
 import com.eman.fruitfreshness.logic.history.HistoryViewModel
 import com.eman.fruitfreshness.logic.predictor.FruitPredictor
 import com.eman.fruitfreshness.logic.predictor.ResultViewModel
@@ -77,9 +84,16 @@ fun AppNavigation(
     onSignOut: () -> Unit,
     predictor: FruitPredictor,
     historyRepository: HistoryRepository,
+    adminRepository: AdminRepository,
+    settingsStore: AppSettingsStore,
+    modelInfo: ModelInfo,
     navController: NavHostController = rememberNavController(),
     startDestination: String = AppRoute.HOME
 ) {
+    val adminViewModel: AdminViewModel = viewModel(
+        factory = AdminViewModel.Factory(adminRepository, settingsStore, navController.context)
+    )
+
     NavHost(navController = navController, startDestination = startDestination) {
         composable(AppRoute.HOME) {
             MainScaffold(navController = navController, title = "FreshCheck", onSignOut = onSignOut) {
@@ -100,12 +114,21 @@ fun AppNavigation(
         }
         composable(AppRoute.HELP) {
             MainScaffold(navController = navController, title = "Help", onSignOut = onSignOut) {
-                HelpScreen()
+                HelpScreen(user = user, adminViewModel = adminViewModel)
             }
         }
         composable(AppRoute.ADMIN) {
-            SubScreenScaffold(title = "Admin", onBack = { navController.popBackStack() }) {
-                AdminScreen(user = user)
+            if (user.isAdmin) {
+                AdminScreen(
+                    user = user,
+                    viewModel = adminViewModel,
+                    modelInfo = modelInfo,
+                    onSignOut = onSignOut
+                )
+            } else {
+                MainScaffold(navController = navController, title = "FreshCheck", onSignOut = onSignOut) {
+                    HomeScreen(navController = navController, user = user)
+                }
             }
         }
 
@@ -166,7 +189,7 @@ private fun MainScaffold(
                         Text("Sign out")
                     }
                 },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
                 )
             )
@@ -217,7 +240,7 @@ private fun SubScreenScaffold(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
                 )
             )
@@ -233,6 +256,17 @@ private fun SubScreenScaffold(
     }
 }
 
+private data class FruitShowcase(val name: String, val imageRes: Int)
+
+private val FRUIT_SHOWCASE = listOf(
+    FruitShowcase("Apples", R.drawable.fruit_apple),
+    FruitShowcase("Bananas", R.drawable.fruit_banana),
+    FruitShowcase("Oranges", R.drawable.fruit_orange),
+    FruitShowcase("Tomatoes", R.drawable.fruit_tomato),
+    FruitShowcase("Capsicum", R.drawable.fruit_capsicum),
+    FruitShowcase("Berries", R.drawable.fruit_berries)
+)
+
 @Composable
 private fun HomeScreen(navController: NavHostController, user: AppUser) {
     val displayName = user.name.ifBlank { "there" }
@@ -247,37 +281,43 @@ private fun HomeScreen(navController: NavHostController, user: AppUser) {
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onSurface
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             text = "Check whether your fruit or vegetable looks fresh before you use it.",
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
 
         Card(
             shape = RoundedCornerShape(28.dp),
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                MaterialTheme.colorScheme.primary,
-                                Color(0xFF5FA87A)
+            Box(modifier = Modifier.fillMaxWidth()) {
+                androidx.compose.foundation.Image(
+                    painter = painterResource(R.drawable.fruit_hero),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color(0xCC123D26),
+                                    Color(0xE6164C30)
+                                )
                             )
                         )
-                    )
-                    .padding(24.dp)
-            ) {
-                Column {
+                )
+                Column(modifier = Modifier.padding(22.dp)) {
                     Box(
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.18f)),
                         contentAlignment = Alignment.Center
@@ -286,18 +326,18 @@ private fun HomeScreen(navController: NavHostController, user: AppUser) {
                             imageVector = Icons.Rounded.Eco,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(26.dp)
                         )
                     }
-                    Spacer(Modifier.height(28.dp))
+                    Spacer(Modifier.height(32.dp))
                     Text(
-                        text = "Scan your produce",
+                        text = "Check Before You Eat",
                         style = MaterialTheme.typography.headlineSmall,
                         color = Color.White
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Get a quick freshness check with a clear result.",
+                        text = "Not sure if it's still good? Let's find out.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color.White.copy(alpha = 0.9f)
                     )
@@ -326,11 +366,27 @@ private fun HomeScreen(navController: NavHostController, user: AppUser) {
         }
 
         Spacer(Modifier.height(24.dp))
+        Text("Fresh picks", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(4.dp))
         Text(
-            text = "What you get",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
+            "A closer look at everyday produce",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            FRUIT_SHOWCASE.forEach { fruit ->
+                FruitTile(fruit)
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+        Text("What you get", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(12.dp))
         FeatureRow(
             title = "Fresh or Rotten",
@@ -350,10 +406,45 @@ private fun HomeScreen(navController: NavHostController, user: AppUser) {
             ) {
                 Icon(Icons.Rounded.AdminPanelSettings, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Admin")
+                Text("Admin dashboard")
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun FruitTile(fruit: FruitShowcase) {
+    Box(
+        modifier = Modifier
+            .size(width = 136.dp, height = 156.dp)
+            .clip(RoundedCornerShape(20.dp))
+    ) {
+        androidx.compose.foundation.Image(
+            painter = painterResource(fruit.imageRes),
+            contentDescription = fruit.name,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, Color(0xAA0B2317))
+                    )
+                )
+        )
+        Text(
+            text = fruit.name,
+            color = Color.White,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Start,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(12.dp)
+        )
     }
 }
 

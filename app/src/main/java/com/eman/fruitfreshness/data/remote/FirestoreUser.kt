@@ -10,7 +10,8 @@ data class FirestoreUser(
     val email: String = "",
     val role: String = "consumer",
     val status: String = "active",
-    val createdAt: Timestamp? = null
+    val createdAt: Timestamp? = null,
+    val lastActiveAt: Timestamp? = null
 ) {
     fun toAppUser(): AppUser = AppUser(
         uid = uid,

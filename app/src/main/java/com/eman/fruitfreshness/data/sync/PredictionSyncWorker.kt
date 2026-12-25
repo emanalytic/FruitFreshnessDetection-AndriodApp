@@ -5,6 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.eman.fruitfreshness.data.local.AppDatabase
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
 
@@ -26,11 +27,11 @@ class PredictionSyncWorker(
 
             val auth = FirebaseAuth.getInstance()
             val firestore = FirebaseFirestore.getInstance()
-            val currentUid = auth.currentUser?.uid
+            val currentUid = auth.currentUser?.uid ?: return Result.success()
 
             for (row in unsynced) {
                 // Only the owner can upload their row (matches Firestore rules: request.resource.data.uid == auth.uid).
-                if (currentUid == null || row.userId != currentUid) continue
+                if (row.userId != currentUid) continue
                 val data = hashMapOf(
                     "uid" to row.userId,
                     "localId" to row.id,
@@ -50,8 +51,16 @@ class PredictionSyncWorker(
                     .await()
                 dao.markSynced(row.id)
             }
+            // Keep the user's "recently active" timestamp current for the admin dashboard.
+            try {
+                firestore.collection("users").document(currentUid)
+                    .update("lastActiveAt", FieldValue.serverTimestamp())
+                    .await()
+            } catch (_: Exception) {
+                // Non-critical metadata; do not fail the sync.
+            }
             Result.success()
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             // Offline / Firebase not ready / permission issue: retry later without crashing.
             Result.retry()
         }

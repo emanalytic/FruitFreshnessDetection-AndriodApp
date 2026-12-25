@@ -3,6 +3,7 @@ package com.eman.fruitfreshness.logic.predictor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.eman.fruitfreshness.data.model.UNLABELED_FRUIT
 import com.eman.fruitfreshness.data.repository.HistoryRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,14 +15,12 @@ data class ResultUiState(
     val loading: Boolean = false,
     val prediction: FruitPrediction? = null,
     val error: String? = null,
-    val saved: Boolean = false
+    val saved: Boolean = false,
+    val savedId: Long = 0L,
+    val selectedFruit: String = UNLABELED_FRUIT
 )
 
-/**
- * Runs the current FruitPredictor on a captured/picked photo and saves the result locally.
- * [MODEL PLACEHOLDER] Nothing here changes when the real model replaces DemoFruitPredictor:
- * the UI reads FruitPrediction and uses isDemo / isUncertain / confidence to label results.
- */
+/** Runs the on-device FruitPredictor on a captured/picked photo and saves the result locally. */
 class ResultViewModel(
     private val predictor: FruitPredictor,
     private val historyRepository: HistoryRepository,
@@ -36,12 +35,13 @@ class ResultViewModel(
         viewModelScope.launch {
             try {
                 val prediction = predictor.predict(PredictionInput(imagePath))
-                historyRepository.save(userId = userId, imagePath = imagePath, prediction = prediction)
+                val id = historyRepository.save(userId = userId, imagePath = imagePath, prediction = prediction)
                 _uiState.value = _uiState.value.copy(
                     loading = false,
                     prediction = prediction,
                     error = null,
-                    saved = true
+                    saved = true,
+                    savedId = id
                 )
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
@@ -50,6 +50,20 @@ class ResultViewModel(
                     error = "Could not analyze the photo: ${e.message ?: "unknown error"}",
                     saved = false
                 )
+            }
+        }
+    }
+
+    /** Optional user-selected label; the Fresh/Rotten model itself does not identify fruit type. */
+    fun setFruitLabel(fruit: String) {
+        val id = _uiState.value.savedId
+        _uiState.value = _uiState.value.copy(selectedFruit = fruit)
+        if (id == 0L) return
+        viewModelScope.launch {
+            try {
+                historyRepository.updateFruit(userId, id, fruit)
+            } catch (_: Exception) {
+                // Local label is already saved; ignore sync failures.
             }
         }
     }

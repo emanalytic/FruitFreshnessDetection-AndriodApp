@@ -1,5 +1,6 @@
 package com.eman.fruitfreshness.ui.result
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -29,6 +31,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.eman.fruitfreshness.data.model.SCAN_LABELS
+import com.eman.fruitfreshness.data.model.UNLABELED_FRUIT
 import com.eman.fruitfreshness.logic.predictor.FruitCategory
 import com.eman.fruitfreshness.logic.predictor.FruitPrediction
 import com.eman.fruitfreshness.logic.predictor.ResultViewModel
@@ -93,12 +97,27 @@ fun ResultScreen(
             state.prediction != null -> {
                 PredictionCard(state.prediction!!)
                 if (state.saved) {
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(16.dp))
                     Text(
-                        text = "Saved to history",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "What did you scan?",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        (listOf(UNLABELED_FRUIT) + SCAN_LABELS).forEach { label ->
+                            FilterChip(
+                                selected = state.selectedFruit == label,
+                                onClick = { viewModel.setFruitLabel(label) },
+                                label = { Text(if (label == UNLABELED_FRUIT) "Skip" else label) }
+                            )
+                        }
+                    }
                 }
             }
         }

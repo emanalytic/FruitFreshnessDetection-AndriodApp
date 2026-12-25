@@ -1,6 +1,7 @@
 package com.eman.fruitfreshness.data.local
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
@@ -12,6 +13,15 @@ interface PredictionHistoryDao {
 
     @Query("SELECT * FROM prediction_history WHERE userId = :userId ORDER BY createdAt DESC")
     fun observeForUser(userId: String): Flow<List<PredictionHistoryEntity>>
+
+    @Query("SELECT * FROM prediction_history WHERE id = :id")
+    suspend fun getById(id: Long): PredictionHistoryEntity?
+
+    @Delete
+    suspend fun delete(item: PredictionHistoryEntity)
+
+    @Query("UPDATE prediction_history SET fruit = :fruit WHERE id = :id")
+    suspend fun updateFruit(id: Long, fruit: String)
 
     @Query("SELECT COUNT(*) FROM prediction_history WHERE userId = :userId")
     fun observeCount(userId: String): Flow<Int>

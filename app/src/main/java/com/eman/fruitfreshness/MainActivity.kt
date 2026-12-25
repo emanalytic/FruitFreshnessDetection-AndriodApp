@@ -50,7 +50,10 @@ private fun AppRoot(viewModel: AuthViewModel, container: AppContainer) {
             user = state.user!!,
             onSignOut = viewModel::signOut,
             predictor = container.predictor,
-            historyRepository = container.historyRepository
+            historyRepository = container.historyRepository,
+            adminRepository = container.adminRepository,
+            settingsStore = container.settingsStore,
+            modelInfo = container.modelInfo
         )
     }
 }
