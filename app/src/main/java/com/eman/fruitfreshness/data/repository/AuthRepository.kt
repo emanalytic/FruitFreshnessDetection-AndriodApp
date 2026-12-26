@@ -19,10 +19,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
+/** Snapshot of the signed-in account and its Firebase email-verification state. */
+data class AuthSnapshot(val user: AppUser?, val emailVerified: Boolean)
+
 /**
  * Handles Firebase Auth, the users/{uid} Firestore document, and the offline Room cache.
  * New accounts are ALWAYS created with role = "consumer"; only an Admin in Firestore
  * (or a manual edit in Firebase Console) can make someone an admin.
+ * Sign-in is gated on Firebase email verification.
  */
 class AuthRepository(
     private val auth: FirebaseAuth,
@@ -55,6 +59,14 @@ class AuthRepository(
                     throw e
                 }
 
+                // Send Firebase's verification link so we can prove the user owns this inbox.
+                // If delivery fails, the verification gate offers a Resend button.
+                try {
+                    created.user?.sendEmailVerification()?.await()
+                } catch (e: Exception) {
+                    Log.w(TAG, "Could not send verification email after registration", e)
+                }
+
                 val user = AppUser(uid, name.trim(), email.trim().lowercase(), "consumer", "active")
                 cache(user)
                 Result.success(user)
@@ -67,6 +79,12 @@ class AuthRepository(
         withContext(Dispatchers.IO) {
             try {
                 val signedIn = auth.signInWithEmailAndPassword(email.trim(), password).await()
+                // Reload so isEmailVerified reflects the latest verification status.
+                try {
+                    signedIn.user?.reload()?.await()
+                } catch (e: Exception) {
+                    Log.w(TAG, "Could not refresh email verification status", e)
+                }
                 val uid = signedIn.user?.uid
                     ?: return@withContext Result.failure(
                         IllegalStateException("Firebase did not return a user ID.")
@@ -86,20 +104,22 @@ class AuthRepository(
             }
         }
 
-    /** Emits the current user whenever sign-in state changes. */
-    fun authState(): Flow<AppUser?> = callbackFlow {
+    /** Emits the current user and email-verification state whenever sign-in state changes. */
+    fun authState(): Flow<AuthSnapshot> = callbackFlow {
         val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-            val uid = firebaseAuth.currentUser?.uid
+            val current = firebaseAuth.currentUser
+            val uid = current?.uid
             if (uid == null) {
                 launch { userDao.clear() }
-                trySend(null)
+                trySend(AuthSnapshot(null, false))
             } else {
+                val verified = current.isEmailVerified
                 launch {
                     try {
-                        trySend(loadProfile(uid))
+                        trySend(AuthSnapshot(loadProfile(uid), verified))
                     } catch (e: Exception) {
                         Log.w(TAG, "Profile could not be loaded", e)
-                        trySend(userDao.getByUid(uid)?.toAppUser())
+                        trySend(AuthSnapshot(userDao.getByUid(uid)?.toAppUser(), verified))
                     }
                 }
             }
@@ -107,6 +127,28 @@ class AuthRepository(
         auth.addAuthStateListener(listener)
         awaitClose { auth.removeAuthStateListener(listener) }
     }.flowOn(Dispatchers.IO)
+
+    /** Sends (or resends) Firebase's verification email to the signed-in address. */
+    suspend fun sendVerificationEmail(): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val user = auth.currentUser ?: throw IllegalStateException("Please sign in first.")
+            user.sendEmailVerification().await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(Exception(friendlyError(e), e))
+        }
+    }
+
+    /** Reloads the Firebase profile after the user clicks the verification link. */
+    suspend fun reloadEmailVerification(): Result<Boolean> = withContext(Dispatchers.IO) {
+        try {
+            val user = auth.currentUser ?: throw IllegalStateException("Please sign in first.")
+            user.reload().await()
+            Result.success(auth.currentUser?.isEmailVerified == true)
+        } catch (e: Exception) {
+            Result.failure(Exception(friendlyError(e), e))
+        }
+    }
 
     /** Re-reads the user's role/status from Firestore (used after admin changes). */
     suspend fun refreshProfile(): AppUser? = withContext(Dispatchers.IO) {
@@ -153,6 +195,7 @@ class AuthRepository(
         e is FirebaseAuthException -> when (e.errorCode) {
             "ERROR_EMAIL_ALREADY_IN_USE" -> "This email is already registered. Try logging in."
             "ERROR_INVALID_EMAIL" -> "Please enter a valid email address."
+            "ERROR_TOO_MANY_REQUESTS" -> "Too many emails sent. Please wait a few minutes before trying again."
             "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL" -> "Wrong email or password."
             "ERROR_USER_NOT_FOUND" -> "No account found for this email."
             "ERROR_WEAK_PASSWORD" -> "Password must be at least 6 characters."

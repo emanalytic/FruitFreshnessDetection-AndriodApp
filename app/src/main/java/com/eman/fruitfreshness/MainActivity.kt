@@ -15,6 +15,7 @@ import com.eman.fruitfreshness.logic.auth.AuthViewModel
 import com.eman.fruitfreshness.ui.auth.AuthLoadingScreen
 import com.eman.fruitfreshness.ui.auth.AuthScreen
 import com.eman.fruitfreshness.ui.auth.DisabledAccountScreen
+import com.eman.fruitfreshness.ui.auth.EmailVerificationScreen
 import com.eman.fruitfreshness.ui.navigation.AppNavigation
 import com.eman.fruitfreshness.ui.theme.FruitFreshnessTheme
 
@@ -46,6 +47,11 @@ private fun AppRoot(viewModel: AuthViewModel, container: AppContainer) {
         state.loading -> AuthLoadingScreen()
         state.user == null -> AuthScreen(state = state, viewModel = viewModel)
         !state.user!!.isActive -> DisabledAccountScreen(onSignOut = viewModel::signOut)
+        !state.emailVerified -> EmailVerificationScreen(
+            user = state.user!!,
+            state = state,
+            viewModel = viewModel
+        )
         else -> AppNavigation(
             user = state.user!!,
             onSignOut = viewModel::signOut,
