@@ -154,6 +154,22 @@ internal fun AdminDashboard(
                 Text("Feedback (${overview.totalFeedbackPending})")
             }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { onOpen(AdminSection.FRUIT_TYPES) },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Fruit types")
+            }
+            OutlinedButton(
+                onClick = { onOpen(AdminSection.CATEGORIES) },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Categories")
+            }
+        }
         Spacer(Modifier.height(12.dp))
     }
 }

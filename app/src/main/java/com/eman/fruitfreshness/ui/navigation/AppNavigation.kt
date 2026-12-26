@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +52,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -62,6 +64,7 @@ import com.eman.fruitfreshness.data.local.AppSettingsStore
 import com.eman.fruitfreshness.data.model.AppUser
 import com.eman.fruitfreshness.data.model.ModelInfo
 import com.eman.fruitfreshness.data.repository.AdminRepository
+import com.eman.fruitfreshness.data.repository.CatalogRepository
 import com.eman.fruitfreshness.data.repository.HistoryRepository
 import com.eman.fruitfreshness.logic.admin.AdminViewModel
 import com.eman.fruitfreshness.logic.history.HistoryViewModel
@@ -85,14 +88,22 @@ fun AppNavigation(
     predictor: FruitPredictor,
     historyRepository: HistoryRepository,
     adminRepository: AdminRepository,
+    catalogRepository: CatalogRepository,
     settingsStore: AppSettingsStore,
     modelInfo: ModelInfo,
     navController: NavHostController = rememberNavController(),
     startDestination: String = AppRoute.HOME
 ) {
     val adminViewModel: AdminViewModel = viewModel(
-        factory = AdminViewModel.Factory(adminRepository, settingsStore, navController.context)
+        factory = AdminViewModel.Factory(
+            adminRepository,
+            catalogRepository,
+            settingsStore,
+            navController.context
+        )
     )
+    val fruitTypes by adminViewModel.fruitTypes.collectAsStateWithLifecycle()
+    val categories by adminViewModel.categories.collectAsStateWithLifecycle()
 
     NavHost(navController = navController, startDestination = startDestination) {
         composable(AppRoute.HOME) {
@@ -103,7 +114,7 @@ fun AppNavigation(
         composable(AppRoute.HISTORY) {
             MainScaffold(navController = navController, title = "History", onSignOut = onSignOut) {
                 val vm: HistoryViewModel = viewModel(factory = HistoryViewModel.Factory(historyRepository, user.uid))
-                HistoryScreen(viewModel = vm)
+                HistoryScreen(viewModel = vm, fruitTypes = fruitTypes)
             }
         }
         composable(AppRoute.STATS) {
@@ -114,7 +125,12 @@ fun AppNavigation(
         }
         composable(AppRoute.HELP) {
             MainScaffold(navController = navController, title = "Help", onSignOut = onSignOut) {
-                HelpScreen(user = user, adminViewModel = adminViewModel)
+                HelpScreen(
+                    user = user,
+                    adminViewModel = adminViewModel,
+                    fruitTypes = fruitTypes,
+                    categories = categories
+                )
             }
         }
         composable(AppRoute.ADMIN) {
@@ -162,7 +178,9 @@ fun AppNavigation(
                     imagePath = imagePath,
                     viewModel = resultViewModel,
                     onBack = { navController.popBackStack() },
-                    onHome = { navController.popBackStack(AppRoute.HOME, inclusive = false) }
+                    onHome = { navController.popBackStack(AppRoute.HOME, inclusive = false) },
+                    fruitTypes = fruitTypes,
+                    categories = categories
                 )
             }
         }

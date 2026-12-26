@@ -9,7 +9,10 @@ import com.eman.fruitfreshness.data.model.AdminFeedback
 import com.eman.fruitfreshness.data.model.AdminOverview
 import com.eman.fruitfreshness.data.model.AdminScan
 import com.eman.fruitfreshness.data.model.AdminUser
+import com.eman.fruitfreshness.data.model.FreshnessCategoryInfo
+import com.eman.fruitfreshness.data.model.FruitTypeInfo
 import com.eman.fruitfreshness.data.repository.AdminRepository
+import com.eman.fruitfreshness.data.repository.CatalogRepository
 import com.eman.fruitfreshness.data.sync.PredictionSyncScheduler
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,9 +35,16 @@ data class AdminAnalytics(
 
 class AdminViewModel(
     private val repository: AdminRepository,
+    private val catalogRepository: CatalogRepository,
     private val settingsStore: AppSettingsStore,
     private val appContext: Context
 ) : ViewModel() {
+
+    val fruitTypes: StateFlow<List<FruitTypeInfo>> = catalogRepository.observeFruitTypes()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val categories: StateFlow<List<FreshnessCategoryInfo>> = catalogRepository.observeCategories()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val users: StateFlow<List<AdminUser>> = repository.observeUsers()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -153,6 +163,14 @@ class AdminViewModel(
             repository.submitFeedback(uid, userName, type, message, predictionId)
         }
 
+    fun saveFruitTypes(items: List<FruitTypeInfo>) = runSafely("Fruit types saved") {
+        catalogRepository.saveFruitTypes(items)
+    }
+
+    fun saveCategories(items: List<FreshnessCategoryInfo>) = runSafely("Freshness categories saved") {
+        catalogRepository.saveCategories(items)
+    }
+
     fun setAutoSync(enabled: Boolean) {
         settingsStore.setAutoSync(enabled)
         _message.value = if (enabled) "Auto-sync enabled" else "Auto-sync paused"
@@ -221,6 +239,7 @@ class AdminViewModel(
 
     class Factory(
         private val repository: AdminRepository,
+        private val catalogRepository: CatalogRepository,
         private val settingsStore: AppSettingsStore,
         private val appContext: Context
     ) : ViewModelProvider.Factory {
@@ -229,7 +248,7 @@ class AdminViewModel(
             require(modelClass.isAssignableFrom(AdminViewModel::class.java)) {
                 "Unknown ViewModel class: $modelClass"
             }
-            return AdminViewModel(repository, settingsStore, appContext) as T
+            return AdminViewModel(repository, catalogRepository, settingsStore, appContext) as T
         }
     }
 

@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Feedback
@@ -70,6 +71,8 @@ internal enum class AdminSection(
     USERS("Users", Icons.Rounded.People),
     SCANS("Scan activity", Icons.Rounded.History),
     ANALYTICS("Analytics", Icons.Rounded.Insights),
+    FRUIT_TYPES("Fruit types", Icons.Rounded.Eco),
+    CATEGORIES("Freshness categories", Icons.Rounded.Category),
     MODEL("Model info", Icons.Rounded.Memory),
     FEEDBACK("Feedback", Icons.Rounded.Feedback),
     SETTINGS("Settings", Icons.Rounded.Settings)
@@ -196,6 +199,8 @@ fun AdminScreen(
                     AdminSection.USERS -> AdminUsersScreen(viewModel)
                     AdminSection.SCANS -> AdminScansScreen(viewModel)
                     AdminSection.ANALYTICS -> AdminAnalyticsScreen(viewModel)
+                    AdminSection.FRUIT_TYPES -> AdminFruitTypesScreen(viewModel)
+                    AdminSection.CATEGORIES -> AdminCategoriesScreen(viewModel)
                     AdminSection.MODEL -> AdminModelScreen(modelInfo)
                     AdminSection.FEEDBACK -> AdminFeedbackScreen(viewModel)
                     AdminSection.SETTINGS -> AdminSettingsScreen(

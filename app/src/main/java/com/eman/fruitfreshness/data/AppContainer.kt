@@ -6,6 +6,7 @@ import com.eman.fruitfreshness.data.local.AppSettingsStore
 import com.eman.fruitfreshness.data.model.ModelInfo
 import com.eman.fruitfreshness.data.repository.AdminRepository
 import com.eman.fruitfreshness.data.repository.AuthRepository
+import com.eman.fruitfreshness.data.repository.CatalogRepository
 import com.eman.fruitfreshness.data.repository.HistoryRepository
 import com.eman.fruitfreshness.logic.predictor.FruitPredictor
 import com.eman.fruitfreshness.logic.predictor.LiteRTFruitPredictor
@@ -34,6 +35,8 @@ class AppContainer(context: Context) {
     )
 
     val adminRepository = AdminRepository(firestore)
+
+    val catalogRepository = CatalogRepository(firestore)
 
     val modelInfo: ModelInfo = ModelInfo.from(appContext)
 

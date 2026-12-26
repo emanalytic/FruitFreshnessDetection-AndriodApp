@@ -49,6 +49,13 @@ android {
     }
 }
 
+androidComponents {
+    onVariants { variant ->
+        val output = variant.outputs.firstOrNull()
+        output?.outputFileName?.set("FruitFreshnessDetection-v1.0-${variant.name}.apk")
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)

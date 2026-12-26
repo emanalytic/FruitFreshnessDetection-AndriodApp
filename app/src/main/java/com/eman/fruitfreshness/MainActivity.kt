@@ -52,6 +52,7 @@ private fun AppRoot(viewModel: AuthViewModel, container: AppContainer) {
             predictor = container.predictor,
             historyRepository = container.historyRepository,
             adminRepository = container.adminRepository,
+            catalogRepository = container.catalogRepository,
             settingsStore = container.settingsStore,
             modelInfo = container.modelInfo
         )

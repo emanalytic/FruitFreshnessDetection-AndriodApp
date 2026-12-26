@@ -31,8 +31,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.eman.fruitfreshness.data.model.DEFAULT_CATEGORIES
+import com.eman.fruitfreshness.data.model.FreshnessCategoryInfo
+import com.eman.fruitfreshness.data.model.FruitTypeInfo
 import com.eman.fruitfreshness.data.model.SCAN_LABELS
 import com.eman.fruitfreshness.data.model.UNLABELED_FRUIT
+import com.eman.fruitfreshness.data.model.categoryFor
 import com.eman.fruitfreshness.logic.predictor.FruitCategory
 import com.eman.fruitfreshness.logic.predictor.FruitPrediction
 import com.eman.fruitfreshness.logic.predictor.ResultViewModel
@@ -47,6 +51,8 @@ fun ResultScreen(
     viewModel: ResultViewModel,
     onBack: () -> Unit,
     onHome: () -> Unit,
+    fruitTypes: List<FruitTypeInfo> = emptyList(),
+    categories: List<FreshnessCategoryInfo> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -95,7 +101,7 @@ fun ResultScreen(
             }
 
             state.prediction != null -> {
-                PredictionCard(state.prediction!!)
+                PredictionCard(state.prediction!!, categories)
                 if (state.saved) {
                     Spacer(Modifier.height(16.dp))
                     Text(
@@ -110,7 +116,9 @@ fun ResultScreen(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        (listOf(UNLABELED_FRUIT) + SCAN_LABELS).forEach { label ->
+                        val labels = fruitTypes.map { it.name.trim() }.filter { it.isNotBlank() }
+                            .ifEmpty { SCAN_LABELS }
+                        (listOf(UNLABELED_FRUIT) + labels).forEach { label ->
                             FilterChip(
                                 selected = state.selectedFruit == label,
                                 onClick = { viewModel.setFruitLabel(label) },
@@ -143,22 +151,28 @@ fun ResultScreen(
 }
 
 @Composable
-private fun PredictionCard(prediction: FruitPrediction) {
+private fun PredictionCard(
+    prediction: FruitPrediction,
+    categories: List<FreshnessCategoryInfo>
+) {
     val isUncertain = prediction.isUncertain || prediction.category == null
     val accent = when {
         isUncertain -> SoftAmber
         prediction.category == FruitCategory.ROTTEN -> RottenRed
         else -> FreshGreen
     }
+    val freshInfo = categories.categoryFor("Fresh") ?: DEFAULT_CATEGORIES[0]
+    val rottenInfo = categories.categoryFor("Rotten") ?: DEFAULT_CATEGORIES[1]
+    val uncertainInfo = categories.categoryFor("Uncertain") ?: DEFAULT_CATEGORIES[2]
     val title = when {
         isUncertain -> "Hard to tell"
         prediction.category == FruitCategory.ROTTEN -> "Looks rotten"
         else -> "Looks fresh"
     }
     val subtitle = when {
-        isUncertain -> "Try a clearer photo with one item in good light."
-        prediction.category == FruitCategory.ROTTEN -> "This item may be past its best."
-        else -> "This item looks good to use."
+        isUncertain -> uncertainInfo.advice.ifBlank { DEFAULT_CATEGORIES[2].advice }
+        prediction.category == FruitCategory.ROTTEN -> rottenInfo.advice.ifBlank { DEFAULT_CATEGORIES[1].advice }
+        else -> freshInfo.advice.ifBlank { DEFAULT_CATEGORIES[0].advice }
     }
 
     val freshPct = when (prediction.category) {
@@ -183,7 +197,11 @@ private fun PredictionCard(prediction: FruitPrediction) {
                 shape = RoundedCornerShape(999.dp)
             ) {
                 Text(
-                    text = if (isUncertain) "Uncertain" else (prediction.category?.displayName ?: "Result"),
+                    text = when {
+                        isUncertain -> uncertainInfo.displayName
+                        prediction.category == FruitCategory.ROTTEN -> rottenInfo.displayName
+                        else -> freshInfo.displayName
+                    },
                     color = accent,
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
@@ -209,13 +227,13 @@ private fun PredictionCard(prediction: FruitPrediction) {
                 Spacer(Modifier.height(18.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ConfidencePill(
-                        label = "Fresh",
+                        label = freshInfo.displayName,
                         value = "${(freshPct * 100).toInt()}%",
                         color = FreshGreen,
                         modifier = Modifier.weight(1f)
                     )
                     ConfidencePill(
-                        label = "Rotten",
+                        label = rottenInfo.displayName,
                         value = "${(rottenPct * 100).toInt()}%",
                         color = RottenRed,
                         modifier = Modifier.weight(1f)
