@@ -159,12 +159,12 @@ fun AppNavigation(
             }
         }
         composable(AppRoute.GALLERY) {
-        }
             SubScreenScaffold(title = "Choose photo", onBack = { navController.popBackStack() }) {
                 GalleryScreen(
                     onPhotoPicked = { path ->
                         navController.currentBackStackEntry?.savedStateHandle?.set(KEY_IMAGE_PATH, path)
                         navController.navigate(AppRoute.RESULT)
+                    }
                 )
             }
         }
