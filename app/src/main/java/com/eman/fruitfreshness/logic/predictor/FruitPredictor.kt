@@ -11,6 +11,9 @@ package com.eman.fruitfreshness.logic.predictor
  */
 interface FruitPredictor {
     suspend fun predict(input: PredictionInput): FruitPrediction
+
+    /** Reloads the active model when an Admin installs or restores a model. */
+    fun reloadModel() = Unit
 }
 
 /** [MODEL PLACEHOLDER] final input type depends on the model's preprocessing. */

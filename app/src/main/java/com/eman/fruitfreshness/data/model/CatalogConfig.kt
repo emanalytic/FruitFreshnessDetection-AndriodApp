@@ -17,7 +17,8 @@ data class FruitTypeInfo(
 data class FreshnessCategoryInfo(
     val key: String, // "Fresh", "Rotten", "Uncertain" (model output keys stay fixed)
     val displayName: String,
-    val advice: String,
+    val description: String = "",
+    val recommendation: String = "",
     val colorToken: String = "green" // green | red | amber | blue
 )
 
@@ -77,19 +78,22 @@ val DEFAULT_CATEGORIES: List<FreshnessCategoryInfo> = listOf(
     FreshnessCategoryInfo(
         key = "Fresh",
         displayName = "Fresh",
-        advice = "This item looks good to use.",
+        description = "The model's estimate indicates the item looks fresh.",
+        recommendation = "This item looks good to use. Wash before eating and store it properly.",
         colorToken = "green"
     ),
     FreshnessCategoryInfo(
         key = "Rotten",
         displayName = "Rotten",
-        advice = "This item may be past its best.",
+        description = "The model's estimate indicates the item shows signs of spoilage.",
+        recommendation = "This item may be past its best. Do not eat; discard it safely and check nearby produce.",
         colorToken = "red"
     ),
     FreshnessCategoryInfo(
         key = "Uncertain",
         displayName = "Uncertain",
-        advice = "Try a clearer photo with one item in good light.",
+        description = "The model could not give a clear Fresh or Rotten result.",
+        recommendation = "Try a clearer photo with one item in good light.",
         colorToken = "amber"
     )
 )

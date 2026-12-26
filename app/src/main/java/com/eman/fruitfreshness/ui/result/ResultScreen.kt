@@ -170,9 +170,9 @@ private fun PredictionCard(
         else -> "Looks fresh"
     }
     val subtitle = when {
-        isUncertain -> uncertainInfo.advice.ifBlank { DEFAULT_CATEGORIES[2].advice }
-        prediction.category == FruitCategory.ROTTEN -> rottenInfo.advice.ifBlank { DEFAULT_CATEGORIES[1].advice }
-        else -> freshInfo.advice.ifBlank { DEFAULT_CATEGORIES[0].advice }
+        isUncertain -> uncertainInfo.recommendation.ifBlank { DEFAULT_CATEGORIES[2].recommendation }
+        prediction.category == FruitCategory.ROTTEN -> rottenInfo.recommendation.ifBlank { DEFAULT_CATEGORIES[1].recommendation }
+        else -> freshInfo.recommendation.ifBlank { DEFAULT_CATEGORIES[0].recommendation }
     }
 
     val freshPct = when (prediction.category) {

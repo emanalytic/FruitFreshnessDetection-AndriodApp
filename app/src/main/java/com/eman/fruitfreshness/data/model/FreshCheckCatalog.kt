@@ -41,7 +41,9 @@ data class ModelInfo(
     val outputSpec: String,
     val supportedClasses: List<String>,
     val lastUpdated: String,
-    val note: String
+    val note: String,
+    val sizeBytes: Long = 0L,
+    val isCustom: Boolean = false
 ) {
     companion object {
         fun from(context: Context): ModelInfo {
@@ -56,6 +58,11 @@ data class ModelInfo(
             } catch (_: Exception) {
                 "Bundled with app"
             }
+            val bundledSize = try {
+                context.assets.openFd("fruit_freshness.tflite").use { it.declaredLength }
+            } catch (_: Exception) {
+                0L
+            }
             return ModelInfo(
                 fileName = "fruit_freshness.tflite",
                 format = "TensorFlow Lite (.tflite), Float32",
@@ -66,7 +73,9 @@ data class ModelInfo(
                 supportedClasses = SUPPORTED_TRAINING_CLASSES,
                 lastUpdated = updatedAt,
                 note = "The model predicts Fresh or Rotten only. It does not identify the fruit type; " +
-                    "the fruit shown in scan activity is an optional label chosen by the user."
+                    "the fruit shown in scan activity is an optional label chosen by the user.",
+                sizeBytes = bundledSize,
+                isCustom = false
             )
         }
     }

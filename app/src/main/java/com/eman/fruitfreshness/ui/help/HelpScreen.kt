@@ -155,11 +155,18 @@ fun HelpScreen(
                             Spacer(Modifier.width(10.dp))
                             Column {
                                 Text(category.displayName, style = MaterialTheme.typography.titleSmall)
-                                if (category.advice.isNotBlank()) {
+                                if (category.description.isNotBlank()) {
                                     Text(
-                                        category.advice,
+                                        category.description,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (category.recommendation.isNotBlank()) {
+                                    Text(
+                                        category.recommendation,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = accent
                                     )
                                 }
                             }

@@ -1,16 +1,20 @@
 package com.eman.fruitfreshness.logic.admin
 
 import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.eman.fruitfreshness.data.local.AppSettingsStore
+import com.eman.fruitfreshness.data.local.ModelStore
+import com.eman.fruitfreshness.data.local.ValidatedModel
 import com.eman.fruitfreshness.data.model.AdminFeedback
 import com.eman.fruitfreshness.data.model.AdminOverview
 import com.eman.fruitfreshness.data.model.AdminScan
 import com.eman.fruitfreshness.data.model.AdminUser
 import com.eman.fruitfreshness.data.model.FreshnessCategoryInfo
 import com.eman.fruitfreshness.data.model.FruitTypeInfo
+import com.eman.fruitfreshness.data.model.ModelInfo
 import com.eman.fruitfreshness.data.repository.AdminRepository
 import com.eman.fruitfreshness.data.repository.CatalogRepository
 import com.eman.fruitfreshness.data.sync.PredictionSyncScheduler
@@ -33,12 +37,26 @@ data class AdminAnalytics(
     val topFruits: List<ChartPoint> = emptyList()
 )
 
+/** Date-range-scoped Statistics figures derived from Firebase prediction data. */
+data class StatisticsSummary(
+    val totalPredictions: Int = 0,
+    val fresh: Int = 0,
+    val rotten: Int = 0,
+    val uncertain: Int = 0,
+    val byFruit: List<ChartPoint> = emptyList(),
+    val byCategory: List<ChartPoint> = emptyList(),
+    val activity: List<ChartPoint> = emptyList()
+)
+
 class AdminViewModel(
     private val repository: AdminRepository,
     private val catalogRepository: CatalogRepository,
+    private val modelStore: ModelStore,
     private val settingsStore: AppSettingsStore,
     private val appContext: Context
 ) : ViewModel() {
+
+    val activeModel: StateFlow<ModelInfo> get() = modelStore.activeModel
 
     val fruitTypes: StateFlow<List<FruitTypeInfo>> = catalogRepository.observeFruitTypes()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -130,6 +148,46 @@ class AdminViewModel(
         AdminAnalytics(activity = buildActivity(list, range), topFruits = topFruits)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AdminAnalytics())
 
+    // UC-14 Statistics: date range updates every figure (totals, per-fruit and per-category).
+    val statsDateRange = MutableStateFlow("All time")
+
+    val statistics: StateFlow<StatisticsSummary> = combine(scans, statsDateRange) { list, range ->
+        val cutoff = when (range) {
+            "Today" -> startOfDay(System.currentTimeMillis())
+            "Last 7 days" -> System.currentTimeMillis() - 7 * DAY
+            "Last 30 days" -> System.currentTimeMillis() - 30 * DAY
+            "Last 90 days" -> System.currentTimeMillis() - 90 * DAY
+            else -> 0L
+        }
+        val inRange = list.filter { it.createdAt >= cutoff }
+        val fresh = inRange.count { it.resultLabel == "Fresh" }
+        val rotten = inRange.count { it.resultLabel == "Rotten" }
+        val uncertain = inRange.size - fresh - rotten
+        val byFruit = inRange.groupingBy { it.fruit }.eachCount()
+            .toList()
+            .sortedByDescending { it.second }
+            .map { (name, count) -> ChartPoint(name, count) }
+        val byCategory = listOf(
+            ChartPoint("Fresh", fresh),
+            ChartPoint("Rotten", rotten),
+            ChartPoint("Uncertain", uncertain)
+        )
+        val granularity = when (range) {
+            "All time" -> "Monthly"
+            "Last 90 days" -> "Weekly"
+            else -> "Daily"
+        }
+        StatisticsSummary(
+            totalPredictions = inRange.size,
+            fresh = fresh,
+            rotten = rotten,
+            uncertain = uncertain,
+            byFruit = byFruit,
+            byCategory = byCategory,
+            activity = buildActivity(inRange, granularity)
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatisticsSummary())
+
     val autoSync: StateFlow<Boolean> = settingsStore.autoSync
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
@@ -140,6 +198,7 @@ class AdminViewModel(
     fun setDateFilter(value: String) { dateFilter.value = value }
     fun setFeedbackFilter(value: String) { feedbackFilter.value = value }
     fun setAnalyticsRange(value: String) { analyticsRange.value = value }
+    fun setStatsDateRange(value: String) { statsDateRange.value = value }
     fun clearMessage() { _message.value = null }
 
     fun setUserRole(uid: String, role: String) = runSafely("Role updated") {
@@ -169,6 +228,31 @@ class AdminViewModel(
 
     fun saveCategories(items: List<FreshnessCategoryInfo>) = runSafely("Freshness categories saved") {
         catalogRepository.saveCategories(items)
+    }
+
+    /** Step 2–4 of upload/replace: check extension, size and TFLite tensor contract. */
+    suspend fun validateModel(uri: Uri): Result<ValidatedModel> = runCatching { modelStore.validate(uri) }
+
+    fun discardPendingModel() { modelStore.discardPending() }
+
+    /** Step 5: activate the validated model and show a confirmation message. */
+    suspend fun activateModel(validated: ValidatedModel, version: String, isReplace: Boolean): Result<ModelInfo> {
+        return try {
+            val info = modelStore.install(validated, version)
+            _message.value = if (isReplace) {
+                "Model replaced and activated: ${info.fileName} (${info.version})"
+            } else {
+                "Model uploaded and activated: ${info.fileName} (${info.version})"
+            }
+            Result.success(info)
+        } catch (e: Exception) {
+            modelStore.discardPending()
+            Result.failure(e)
+        }
+    }
+
+    fun restoreBundledModel() = runSafely("Bundled model restored") {
+        modelStore.restoreBundled()
     }
 
     fun setAutoSync(enabled: Boolean) {
@@ -240,6 +324,7 @@ class AdminViewModel(
     class Factory(
         private val repository: AdminRepository,
         private val catalogRepository: CatalogRepository,
+        private val modelStore: ModelStore,
         private val settingsStore: AppSettingsStore,
         private val appContext: Context
     ) : ViewModelProvider.Factory {
@@ -248,7 +333,7 @@ class AdminViewModel(
             require(modelClass.isAssignableFrom(AdminViewModel::class.java)) {
                 "Unknown ViewModel class: $modelClass"
             }
-            return AdminViewModel(repository, catalogRepository, settingsStore, appContext) as T
+            return AdminViewModel(repository, catalogRepository, modelStore, settingsStore, appContext) as T
         }
     }
 

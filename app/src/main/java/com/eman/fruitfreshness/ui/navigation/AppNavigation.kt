@@ -61,8 +61,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.eman.fruitfreshness.R
 import com.eman.fruitfreshness.data.local.AppSettingsStore
+import com.eman.fruitfreshness.data.local.ModelStore
 import com.eman.fruitfreshness.data.model.AppUser
-import com.eman.fruitfreshness.data.model.ModelInfo
 import com.eman.fruitfreshness.data.repository.AdminRepository
 import com.eman.fruitfreshness.data.repository.CatalogRepository
 import com.eman.fruitfreshness.data.repository.HistoryRepository
@@ -89,8 +89,8 @@ fun AppNavigation(
     historyRepository: HistoryRepository,
     adminRepository: AdminRepository,
     catalogRepository: CatalogRepository,
+    modelStore: ModelStore,
     settingsStore: AppSettingsStore,
-    modelInfo: ModelInfo,
     navController: NavHostController = rememberNavController(),
     startDestination: String = AppRoute.HOME
 ) {
@@ -98,6 +98,7 @@ fun AppNavigation(
         factory = AdminViewModel.Factory(
             adminRepository,
             catalogRepository,
+            modelStore,
             settingsStore,
             navController.context
         )
@@ -138,7 +139,6 @@ fun AppNavigation(
                 AdminScreen(
                     user = user,
                     viewModel = adminViewModel,
-                    modelInfo = modelInfo,
                     onSignOut = onSignOut
                 )
             } else {

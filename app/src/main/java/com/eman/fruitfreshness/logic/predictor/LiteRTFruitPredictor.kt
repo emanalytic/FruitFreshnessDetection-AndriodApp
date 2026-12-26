@@ -1,21 +1,20 @@
 package com.eman.fruitfreshness.logic.predictor
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import com.eman.fruitfreshness.data.local.ModelStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.tensorflow.lite.Interpreter
 import java.io.File
-import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.MappedByteBuffer
-import java.nio.channels.FileChannel
 import kotlin.math.roundToInt
 
 /**
- * Real on-device predictor using the provided fruit_freshness.tflite model.
+ * Real on-device predictor using the bundled fruit_freshness.tflite model, or an Admin-uploaded
+ * compatible .tflite model stored by [ModelStore].
  *
  * Model (verified against the .tflite file):
  * - Input : [1, 224, 224, 3] float32, RGB, pixels in 0..255 range.
@@ -25,11 +24,22 @@ import kotlin.math.roundToInt
  * The model classifies Fresh vs Rotten only (trained on Apples, Banana, Bitter Gourd,
  * Capsicum, Oranges, Tomato). It does NOT identify fruit type.
  */
-class LiteRTFruitPredictor(private val context: Context) : FruitPredictor {
+class LiteRTFruitPredictor(private val modelStore: ModelStore) : FruitPredictor {
 
     @Volatile
     private var interpreter: Interpreter? = null
     private val lock = Any()
+
+    override fun reloadModel() {
+        synchronized(lock) {
+            try {
+                interpreter?.close()
+            } catch (_: Exception) {
+                // Ignore close failures; a fresh interpreter will be created on the next scan.
+            }
+            interpreter = null
+        }
+    }
 
     override suspend fun predict(input: PredictionInput): FruitPrediction = withContext(Dispatchers.Default) {
         try {
@@ -122,13 +132,7 @@ class LiteRTFruitPredictor(private val context: Context) : FruitPredictor {
         }
     }
 
-    private fun loadModelFile(): MappedByteBuffer {
-        val assetFd = context.assets.openFd(MODEL_FILE_NAME)
-        FileInputStream(assetFd.fileDescriptor).use { input ->
-            val channel: FileChannel = input.channel
-            return channel.map(FileChannel.MapMode.READ_ONLY, assetFd.startOffset, assetFd.declaredLength)
-        }
-    }
+    private fun loadModelFile(): MappedByteBuffer = modelStore.loadModelBuffer()
 
     private fun decodeBitmap(path: String): Bitmap? {
         val file = File(path)
@@ -192,7 +196,6 @@ class LiteRTFruitPredictor(private val context: Context) : FruitPredictor {
     private fun pct(value: Float): String = "${(value * 100f).roundToInt()}%"
 
     companion object {
-        private const val MODEL_FILE_NAME = "fruit_freshness.tflite"
         private const val IMAGE_SIZE = 224
     }
 }

@@ -58,7 +58,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.eman.fruitfreshness.data.model.AppUser
-import com.eman.fruitfreshness.data.model.ModelInfo
 import com.eman.fruitfreshness.logic.admin.AdminViewModel
 import com.eman.fruitfreshness.ui.theme.FreshGreen
 import kotlinx.coroutines.launch
@@ -70,10 +69,10 @@ internal enum class AdminSection(
     DASHBOARD("Dashboard", Icons.Rounded.Dashboard),
     USERS("Users", Icons.Rounded.People),
     SCANS("Scan activity", Icons.Rounded.History),
-    ANALYTICS("Analytics", Icons.Rounded.Insights),
+    ANALYTICS("Statistics", Icons.Rounded.Insights),
     FRUIT_TYPES("Fruit types", Icons.Rounded.Eco),
     CATEGORIES("Freshness categories", Icons.Rounded.Category),
-    MODEL("Model info", Icons.Rounded.Memory),
+    MODEL("AI model", Icons.Rounded.Memory),
     FEEDBACK("Feedback", Icons.Rounded.Feedback),
     SETTINGS("Settings", Icons.Rounded.Settings)
 }
@@ -83,7 +82,6 @@ internal enum class AdminSection(
 fun AdminScreen(
     user: AppUser,
     viewModel: AdminViewModel,
-    modelInfo: ModelInfo,
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -92,6 +90,7 @@ fun AdminScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val message by viewModel.message.collectAsStateWithLifecycle()
+    val activeModel by viewModel.activeModel.collectAsStateWithLifecycle()
 
     LaunchedEffect(message) {
         if (message != null) {
@@ -201,11 +200,11 @@ fun AdminScreen(
                     AdminSection.ANALYTICS -> AdminAnalyticsScreen(viewModel)
                     AdminSection.FRUIT_TYPES -> AdminFruitTypesScreen(viewModel)
                     AdminSection.CATEGORIES -> AdminCategoriesScreen(viewModel)
-                    AdminSection.MODEL -> AdminModelScreen(modelInfo)
+                    AdminSection.MODEL -> AdminModelScreen(viewModel)
                     AdminSection.FEEDBACK -> AdminFeedbackScreen(viewModel)
                     AdminSection.SETTINGS -> AdminSettingsScreen(
                         viewModel = viewModel,
-                        modelInfo = modelInfo,
+                        modelInfo = activeModel,
                         onSignOut = onSignOut
                     )
                 }

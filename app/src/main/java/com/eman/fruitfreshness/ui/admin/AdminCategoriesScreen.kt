@@ -153,13 +153,12 @@ internal fun AdminCategoriesScreen(viewModel: AdminViewModel, modifier: Modifier
                             )
                         }
                     }
-                    if (item.advice.isNotBlank()) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            item.advice,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    if (item.description.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        DetailRow("Description", item.description)
+                    }
+                    if (item.recommendation.isNotBlank()) {
+                        DetailRow("Recommendation", item.recommendation)
                     }
                 }
             }
@@ -214,7 +213,8 @@ private fun CategoryEditor(
 ) {
     var key by remember { mutableStateOf(initial?.key.orEmpty()) }
     var displayName by remember { mutableStateOf(initial?.displayName.orEmpty()) }
-    var advice by remember { mutableStateOf(initial?.advice.orEmpty()) }
+    var description by remember { mutableStateOf(initial?.description.orEmpty()) }
+    var recommendation by remember { mutableStateOf(initial?.recommendation.orEmpty()) }
     var colorToken by remember { mutableStateOf(initial?.colorToken ?: "green") }
     val duplicate = existingKeys.any { it.equals(key.trim(), ignoreCase = true) }
     val canSave = key.isNotBlank() && displayName.isNotBlank() && !duplicate
@@ -243,9 +243,16 @@ private fun CategoryEditor(
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
-                    value = advice,
-                    onValueChange = { advice = it },
-                    label = { Text("Guidance text") },
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text("Description") },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = recommendation,
+                    onValueChange = { recommendation = it },
+                    label = { Text("Recommendation") },
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -269,7 +276,8 @@ private fun CategoryEditor(
                         FreshnessCategoryInfo(
                             key = key.trim(),
                             displayName = displayName.trim(),
-                            advice = advice.trim(),
+                            description = description.trim(),
+                            recommendation = recommendation.trim(),
                             colorToken = colorToken
                         )
                     )

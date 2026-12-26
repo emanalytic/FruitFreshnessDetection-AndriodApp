@@ -53,10 +53,12 @@ class CatalogRepository(private val firestore: FirebaseFirestore) {
                     val key = map["key"]?.toString()?.trim().orEmpty()
                     val displayName = map["displayName"]?.toString()?.trim().orEmpty()
                     if (key.isNotBlank() && displayName.isNotBlank()) {
+                        val legacyAdvice = map["advice"]?.toString().orEmpty()
                         FreshnessCategoryInfo(
                             key = key,
                             displayName = displayName,
-                            advice = map["advice"]?.toString().orEmpty(),
+                            description = map["description"]?.toString()?.ifBlank { legacyAdvice } ?: legacyAdvice,
+                            recommendation = map["recommendation"]?.toString().orEmpty(),
                             colorToken = map["colorToken"]?.toString()?.ifBlank { "green" } ?: "green"
                         )
                     } else null
@@ -90,7 +92,8 @@ class CatalogRepository(private val firestore: FirebaseFirestore) {
                     mapOf(
                         "key" to it.key,
                         "displayName" to it.displayName,
-                        "advice" to it.advice,
+                        "description" to it.description,
+                        "recommendation" to it.recommendation,
                         "colorToken" to it.colorToken
                     )
                 },

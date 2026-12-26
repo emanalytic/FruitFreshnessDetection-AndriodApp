@@ -167,7 +167,23 @@ internal fun AdminDashboard(
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Text("Categories")
+                Text("Freshness categories")
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { onOpen(AdminSection.MODEL) },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("AI model")
+            }
+            OutlinedButton(
+                onClick = { onOpen(AdminSection.ANALYTICS) },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("Statistics")
             }
         }
         Spacer(Modifier.height(12.dp))

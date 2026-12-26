@@ -3,6 +3,7 @@ package com.eman.fruitfreshness.data
 import android.content.Context
 import com.eman.fruitfreshness.data.local.AppDatabase
 import com.eman.fruitfreshness.data.local.AppSettingsStore
+import com.eman.fruitfreshness.data.local.ModelStore
 import com.eman.fruitfreshness.data.model.ModelInfo
 import com.eman.fruitfreshness.data.repository.AdminRepository
 import com.eman.fruitfreshness.data.repository.AuthRepository
@@ -40,6 +41,10 @@ class AppContainer(context: Context) {
 
     val modelInfo: ModelInfo = ModelInfo.from(appContext)
 
-    // Real on-device model (fruit_freshness.tflite in assets). Swapped in per model spec.
-    val predictor: FruitPredictor = LiteRTFruitPredictor(appContext)
+    val modelStore = ModelStore(appContext, firestore)
+
+    // Real on-device model (fruit_freshness.tflite in assets, or an Admin-uploaded compatible model).
+    val predictor: FruitPredictor = LiteRTFruitPredictor(modelStore).also {
+        modelStore.onModelChanged = { it.reloadModel() }
+    }
 }
